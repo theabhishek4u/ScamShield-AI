@@ -11,7 +11,8 @@ Mobile-first bilingual (**English / हिन्दी**) scam-check web applica
 - `app/limits.py` — Constant-time `Authorization: Bearer` demo-code verification (Secret Manager or local override), `10/min` service-wide sliding rate limit, and fail-closed atomic monthly Firestore quota (`<= 500`).
 - `app/analysis.py` — `google-genai` SDK (`>=3.8.0,<4`, `attempts=1` no-retry, 20s deadline, `<= 2000` input / `<= 500` output tokens, `ThinkingLevel.MINIMAL`), quote grounding against masked text, and strictly local `MockAnalyzer` (forbidden when `K_SERVICE` is set).
 - `app/static/` — Local `index.html`, `styles.css`, `i18n.js`, `redact.js`, `app.js` (no external CDNs, analytics, or clipboard reads on load).
-- `eval/cases.json` & `eval/fixtures/` — 20 synthetic cases (`02, 04, 09, 14, 18, 19` as PNG screenshots).
+- `eval/cases.json`, `eval/run.py`, `eval/results.md` & `eval/fixtures/` — 20 synthetic cases (`02, 04, 09, 14, 18, 19` as PNG screenshots) and mock/live evaluation runner.
+- `tests/` — Unit (`test_unit.py`), API (`test_api.py`), and Playwright browser (`test_browser.py`) test suites.
 - `infra/setup.sh` — Idempotent Google Cloud bootstrap script (`asia-south1`).
 - `Dockerfile`, `.dockerignore`, `.gitignore`, `requirements.txt`, `requirements-dev.txt`.
 
