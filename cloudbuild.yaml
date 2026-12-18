@@ -1,0 +1,64 @@
+# ScamShield AI — Cloud Build CI/CD pipeline (Phase 6)
+# Runs unit & API tests, builds the non-root container, pushes to Artifact Registry,
+# and deploys to Cloud Run in asia-south1 (min=0, max=1, no mock flags).
+
+substitutions:
+  _REGION: asia-south1
+  _SERVICE_NAME: scamshield-ai
+  _AR_REPO: scamshield
+  _RUNNER_SA: scamshield-runner@${PROJECT_ID}.iam.gserviceaccount.com
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+
+steps:
+  - id: unit-and-api-tests
+    name: python:3.12-slim
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        pip install --no-cache-dir -r requirements.txt pytest pytest-asyncio httpx
+        pytest tests/test_unit.py tests/test_api.py -v
+
+  - id: build-container
+    name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - -t
+      - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_AR_REPO}/${_SERVICE_NAME}:${SHORT_SHA}
+      - -t
+      - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_AR_REPO}/${_SERVICE_NAME}:latest
+      - .
+
+  - id: push-container
+    name: gcr.io/cloud-builders/docker
+    args:
+      - push
+      - --all-tags
+      - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_AR_REPO}/${_SERVICE_NAME}
+
+  - id: deploy-cloud-run
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - ${_SERVICE_NAME}
+      - --image=${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_AR_REPO}/${_SERVICE_NAME}:${SHORT_SHA}
+      - --region=${_REGION}
+      - --platform=managed
+      - --service-account=${_RUNNER_SA}
+      - --min-instances=0
+      - --max-instances=1
+      - --concurrency=20
+      - --cpu=1
+      - --memory=512Mi
+      - --timeout=60
+      - --no-invoker-iam-check
+      - --set-env-vars=GOOGLE_CLOUD_PROJECT=${PROJECT_ID},GOOGLE_CLOUD_LOCATION=${_REGION},GOOGLE_GENAI_USE_ENTERPRISE=true,GEMINI_MODEL=gemini-3.5-flash-lite,DEMO_ACCESS_SECRET_NAME=demo-access-code
+      - --quiet
+
+images:
+  - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_AR_REPO}/${_SERVICE_NAME}:${SHORT_SHA}
+  - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_AR_REPO}/${_SERVICE_NAME}:latest

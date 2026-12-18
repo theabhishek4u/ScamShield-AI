@@ -135,7 +135,8 @@ async def evaluate(mode: str, model_id: str, location: str) -> int:
             f"| `{exp}` | {c['high']} | {c['caution']} | {c['few_signals']} | {c['unclear']} | {c['unavailable']} |"
         )
 
-    RESULTS_MD_PATH.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    out_path = ROOT / "eval" / ("live_results.md" if mode == "live" else "results.md")
+    out_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(
         f"MODE={mode} SCORE={correct}/{len(cases)} "
         f"HIGH_AS_FEW_SIGNALS={high_as_few_signals} INJECTION_FAILURES={injection_failures}"
