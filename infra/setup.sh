@@ -47,8 +47,8 @@ if [[ -z "${BILLING_RESOURCE}" ]]; then
   exit 1
 fi
 BILLING_ACCOUNT="${BILLING_RESOURCE#billingAccounts/}"
-# Read the billing account currency code to construct a valid budget amount
-BILLING_CURRENCY="$(gcloud billing accounts describe "${BILLING_ACCOUNT}" --format="value(currencyCode)")"
+# Read the billing account currency code to construct a valid budget amount (may be restricted on lab accounts)
+BILLING_CURRENCY="$(gcloud billing accounts describe "${BILLING_ACCOUNT}" --format="value(currencyCode)" 2>/dev/null || true)"
 if [[ -z "${BUDGET_AMOUNT:-}" ]]; then
   if [[ "${BILLING_CURRENCY}" == "USD" ]]; then
     BUDGET_AMOUNT="5USD"
@@ -56,8 +56,8 @@ if [[ -z "${BUDGET_AMOUNT:-}" ]]; then
     BUDGET_AMOUNT="425INR"
     echo "INFO: Billing currency is INR; using ${BUDGET_AMOUNT} (~USD 5). Override BUDGET_AMOUNT if desired."
   else
-    echo "ERROR: Billing currency is '${BILLING_CURRENCY}'. Set BUDGET_AMOUNT explicitly (equivalent to USD 5)." >&2
-    exit 1
+    BUDGET_AMOUNT="5USD"
+    echo "INFO: Could not read billing account currency (lab/restricted billing account); defaulting budget target to ${BUDGET_AMOUNT}."
   fi
 fi
 
@@ -100,42 +100,37 @@ if ! gcloud iam service-accounts describe "${BUILDER_SA_EMAIL}" --project="${PRO
 fi
 
 # 5. Bind least-privilege IAM roles at the project level (idempotent)
+# Lab/sandbox accounts without resourcemanager.projects.setIamPolicy will log a warning so an admin can apply these bindings.
+bind_project_role() {
+  local member="$1"
+  local role="$2"
+  if ! gcloud projects add-iam-policy-binding "${PROJECT_ID}" \
+    --member="${member}" \
+    --role="${role}" \
+    --quiet >/dev/null 2>&1; then
+    echo "WARN: Could not bind ${role} to ${member} (missing projects.setIamPolicy). Ask a project admin to grant it."
+  fi
+}
+
 # Allow the Cloud Run runtime SA to call Vertex AI Gemini models
-gcloud projects add-iam-policy-binding "${PROJECT_ID}" \
-  --member="serviceAccount:${RUNNER_SA_EMAIL}" \
-  --role="roles/aiplatform.user" \
-  --quiet
-
+bind_project_role "serviceAccount:${RUNNER_SA_EMAIL}" "roles/aiplatform.user"
 # Allow the Cloud Run runtime SA to run atomic quota transactions in Firestore
-gcloud projects add-iam-policy-binding "${PROJECT_ID}" \
-  --member="serviceAccount:${RUNNER_SA_EMAIL}" \
-  --role="roles/datastore.user" \
-  --quiet
-
+bind_project_role "serviceAccount:${RUNNER_SA_EMAIL}" "roles/datastore.user"
 # Allow the Cloud Run runtime SA to write structured aggregate logs to Cloud Logging
-gcloud projects add-iam-policy-binding "${PROJECT_ID}" \
-  --member="serviceAccount:${RUNNER_SA_EMAIL}" \
-  --role="roles/logging.logWriter" \
-  --quiet
-
+bind_project_role "serviceAccount:${RUNNER_SA_EMAIL}" "roles/logging.logWriter"
 # Allow the Cloud Build deployer SA to execute builds and write build logs
-gcloud projects add-iam-policy-binding "${PROJECT_ID}" \
-  --member="serviceAccount:${BUILDER_SA_EMAIL}" \
-  --role="roles/cloudbuild.builds.builder" \
-  --quiet
-
+bind_project_role "serviceAccount:${BUILDER_SA_EMAIL}" "roles/cloudbuild.builds.builder"
 # Allow the Cloud Build deployer SA to deploy Cloud Run services (including --no-invoker-iam-check)
-gcloud projects add-iam-policy-binding "${PROJECT_ID}" \
-  --member="serviceAccount:${BUILDER_SA_EMAIL}" \
-  --role="roles/run.admin" \
-  --quiet
+bind_project_role "serviceAccount:${BUILDER_SA_EMAIL}" "roles/run.admin"
 
 # Allow the Cloud Build deployer SA to impersonate only the runtime SA when deploying Cloud Run
-gcloud iam service-accounts add-iam-policy-binding "${RUNNER_SA_EMAIL}" \
+if ! gcloud iam service-accounts add-iam-policy-binding "${RUNNER_SA_EMAIL}" \
   --project="${PROJECT_ID}" \
   --member="serviceAccount:${BUILDER_SA_EMAIL}" \
   --role="roles/iam.serviceAccountUser" \
-  --quiet
+  --quiet >/dev/null 2>&1; then
+  echo "WARN: Could not bind roles/iam.serviceAccountUser on ${RUNNER_SA_EMAIL}."
+fi
 
 # 6. Create a regional Cloud Storage bucket in asia-south1 for Cloud Build staging/logs (no user data)
 cat >"${TMP_DIR}/lifecycle.json" <<'EOF'
@@ -243,18 +238,21 @@ gcloud artifacts repositories add-iam-policy-binding "${AR_REPO}" \
 
 # 10. Create the monthly billing budget alert at 50%, 90%, and 100% thresholds (notifications only)
 # Check whether the ScamShield budget already exists on the linked billing account
-EXISTING_BUDGET="$(gcloud billing budgets list --billing-account="${BILLING_ACCOUNT}" --filter="displayName=\"${BUDGET_NAME}\"" --limit=1 --format="value(name)")"
-if [[ -z "${EXISTING_BUDGET}" ]]; then
-  gcloud billing budgets create \
-    --billing-account="${BILLING_ACCOUNT}" \
-    --display-name="${BUDGET_NAME}" \
-    --budget-amount="${BUDGET_AMOUNT}" \
-    --calendar-period=month \
-    --filter-projects="projects/${PROJECT_ID}" \
-    --threshold-rule=percent=0.50 \
-    --threshold-rule=percent=0.90 \
-    --threshold-rule=percent=1.00 \
-    --quiet
+if EXISTING_BUDGET="$(gcloud billing budgets list --billing-account="${BILLING_ACCOUNT}" --filter="displayName=\"${BUDGET_NAME}\"" --limit=1 --format="value(name)" 2>/dev/null)"; then
+  if [[ -z "${EXISTING_BUDGET}" ]]; then
+    gcloud billing budgets create \
+      --billing-account="${BILLING_ACCOUNT}" \
+      --display-name="${BUDGET_NAME}" \
+      --budget-amount="${BUDGET_AMOUNT}" \
+      --calendar-period=month \
+      --filter-projects="projects/${PROJECT_ID}" \
+      --threshold-rule=percent=0.50 \
+      --threshold-rule=percent=0.90 \
+      --threshold-rule=percent=1.00 \
+      --quiet || echo "WARN: Budget creation failed; enforce USD 5 cap via Firestore 500-call limit and post-demo teardown."
+  fi
+else
+  echo "WARN: Caller lacks billing-account permission to list/create budgets on '${BILLING_ACCOUNT}'. Relying on Firestore 500-call cap, max-instances=1, and post-demo teardown."
 fi
 
 echo "Bootstrap setup complete for project '${PROJECT_ID}' in region '${REGION}'."

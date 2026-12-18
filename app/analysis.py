@@ -227,15 +227,25 @@ class GeminiAnalyzer:
 
     def _get_client(self) -> genai.Client:
         if self._client is None:
-            self._client = genai.Client(
-                enterprise=True,
-                project=self._project_id,
-                location=self._location,
-                http_options=types.HttpOptions(
-                    timeout=int(MODEL_DEADLINE_SECONDS * 1000),
-                    retry_options=types.HttpRetryOptions(attempts=1),
-                ),
+            http_opts = types.HttpOptions(
+                timeout=int(MODEL_DEADLINE_SECONDS * 1000),
+                retry_options=types.HttpRetryOptions(attempts=1),
             )
+            api_key = os.getenv("GOOGLE_API_KEY")
+            if api_key and not self._project_id:
+                # Express Mode: omit project and location per google-genai SDK rules
+                self._client = genai.Client(
+                    enterprise=True,
+                    api_key=api_key,
+                    http_options=http_opts,
+                )
+            else:
+                self._client = genai.Client(
+                    enterprise=True,
+                    project=self._project_id,
+                    location=self._location,
+                    http_options=http_opts,
+                )
         return self._client
 
     async def check_input_tokens(
