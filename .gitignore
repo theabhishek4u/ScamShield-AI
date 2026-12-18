@@ -7,8 +7,6 @@ __pycache__/
 .pytest_cache/
 
 # Local secrets & environment files
-.env
-.env.*
 *.pem
 *.key
 *credentials*.json
@@ -27,3 +25,5 @@ Thumbs.db
 # Local agent skills
 .agents/
 skills-lock.json
+config.bat
+node_modules
