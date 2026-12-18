@@ -1,0 +1,29 @@
+# Python & virtual environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Local secrets & environment files
+.env
+.env.*
+*.pem
+*.key
+*credentials*.json
+
+# Test / browser artifacts
+.coverage
+htmlcov/
+playwright-report/
+test-results/
+eval/live_report.json
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+
+# Local agent skills
+.agents/
+skills-lock.json

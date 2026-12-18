@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ScamShield AI — Detect early. Act safely.</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M20 3L6 9v10c0 9.1 5.9 16.5 14 18.8C28.1 35.5 34 28.1 34 19V9L20 3z' fill='%23142339' stroke='%2352DDE4' stroke-width='3'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <div class="app-shell">
+      <header class="site-header">
+        <div class="brand">
+          <svg
+            class="brand-mark"
+            viewBox="0 0 40 40"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <path
+              d="M20 3L6 9v10c0 9.1 5.9 16.5 14 18.8C28.1 35.5 34 28.1 34 19V9L20 3z"
+              fill="#142339"
+              stroke="#52DDE4"
+              stroke-width="2.5"
+            />
+            <path
+              d="M15 20.5l3.5 3.5L26 16.5"
+              fill="none"
+              stroke="#52DDE4"
+              stroke-width="2.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+          <div>
+            <p class="brand-title" id="brand-name">ScamShield AI</p>
+            <p class="brand-tag" id="brand-tag">Detect early. Act safely.</p>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <button
+            type="button"
+            class="btn-secondary"
+            id="unlock-status-btn"
+          >
+            Demo code
+          </button>
+          <button
+            type="button"
+            class="btn-secondary"
+            id="lang-toggle-btn"
+            aria-label="Switch interface language to Hindi"
+          >
+            हिन्दी
+          </button>
+          <button
+            type="button"
+            class="btn-warning-outline"
+            id="header-paid-btn"
+          >
+            I already paid
+          </button>
+        </div>
+      </header>
+
+      <main id="main-content">
+        <section class="hero" aria-labelledby="hero-title">
+          <h1 id="hero-title">Is this message trying to rush you?</h1>
+          <p id="hero-subtitle">
+            Paste a suspicious SMS, WhatsApp, or email text, or review a screenshot locally before sharing.
+          </p>
+        </section>
+
+        <!-- Scanner view -->
+        <section id="scanner-view" class="scanner-grid" aria-label="Message scanner">
+          <div class="card" id="input-card">
+            <div class="tablist" role="tablist" aria-label="Input method">
+              <button
+                type="button"
+                role="tab"
+                id="tab-text"
+                class="tab-btn"
+                aria-selected="true"
+                aria-controls="panel-text"
+              >
+                Text
+              </button>
+              <button
+                type="button"
+                role="tab"
+                id="tab-screenshot"
+                class="tab-btn"
+                aria-selected="false"
+                aria-controls="panel-screenshot"
+              >
+                Screenshot
+              </button>
+            </div>
+
+            <!-- Text panel -->
+            <div id="panel-text" role="tabpanel" aria-labelledby="tab-text">
+              <label for="message-input" class="field-label" id="text-label">
+                Paste or type the suspicious message
+              </label>
+              <textarea
+                id="message-input"
+                class="msg-input"
+                maxlength="3000"
+                placeholder="Paste SMS, WhatsApp, or email text here (Hindi, Hinglish, or English)…"
+              ></textarea>
+              <div class="input-meta-row">
+                <span class="char-count" id="char-count" aria-live="polite">0 / 3000</span>
+                <button type="button" class="btn-secondary" id="clear-text-btn">
+                  Clear
+                </button>
+              </div>
+            </div>
+
+            <!-- Screenshot panel -->
+            <div
+              id="panel-screenshot"
+              role="tabpanel"
+              aria-labelledby="tab-screenshot"
+              hidden
+            >
+              <div class="drop-zone" id="drop-zone">
+                <p id="upload-prompt">
+                  Choose a PNG or JPEG screenshot (max 2 MiB, 4 MP)
+                </p>
+                <p id="upload-drop-hint">Or drag and drop one image file here</p>
+                <input
+                  type="file"
+                  id="screenshot-input"
+                  accept="image/png,image/jpeg"
+                  class="sr-only"
+                />
+                <button type="button" class="btn-secondary" id="choose-image-btn">
+                  Choose screenshot
+                </button>
+              </div>
+
+              <div class="warning-banner" id="sensitive-doc-warning">
+                Do not upload Aadhaar, PAN, bank statements, passbooks, or visible PINs/OTPs. Cover any personal names, numbers, QR codes, or faces first.
+              </div>
+
+              <div id="editor-area" hidden>
+                <p class="preview-note" id="image-meta-line"></p>
+                <p class="preview-note" id="mask-hint">
+                  Draw black boxes with mouse or touch, or use keyboard controls to hide personal details. Automatic detection is not promised and may miss details.
+                </p>
+
+                <div class="redact-toolbar">
+                  <button type="button" class="btn-secondary" id="add-mask-btn">
+                    Add black box
+                  </button>
+                  <button type="button" class="btn-secondary" id="undo-mask-btn">
+                    Undo mask
+                  </button>
+                  <button type="button" class="btn-secondary" id="reset-masks-btn">
+                    Reset masks
+                  </button>
+                  <button type="button" class="btn-secondary" id="replace-image-btn">
+                    Replace
+                  </button>
+                </div>
+
+                <div class="canvas-frame">
+                  <canvas
+                    id="redact-canvas"
+                    tabindex="0"
+                    aria-label="Screenshot redaction canvas. Use arrow keys to move the selected black box, Ctrl+Arrow to resize, Delete to remove."
+                  ></canvas>
+                </div>
+
+                <div class="keyboard-mask-panel">
+                  <h3 id="keyboard-mask-title">Keyboard mask controls</h3>
+                  <p class="preview-note" id="keyboard-mask-status">
+                    No mask selected. Add a black box or drag on the image.
+                  </p>
+                  <div class="mask-controls-grid" id="keyboard-mask-buttons">
+                    <button type="button" class="btn-secondary" data-mask-op="up" id="mask-up-btn">Up</button>
+                    <button type="button" class="btn-secondary" data-mask-op="down" id="mask-down-btn">Down</button>
+                    <button type="button" class="btn-secondary" data-mask-op="left" id="mask-left-btn">Left</button>
+                    <button type="button" class="btn-secondary" data-mask-op="right" id="mask-right-btn">Right</button>
+                    <button type="button" class="btn-secondary" data-mask-op="wider" id="mask-wider-btn">Wider</button>
+                    <button type="button" class="btn-secondary" data-mask-op="narrower" id="mask-narrower-btn">Narrower</button>
+                    <button type="button" class="btn-secondary" data-mask-op="taller" id="mask-taller-btn">Taller</button>
+                    <button type="button" class="btn-secondary" data-mask-op="shorter" id="mask-shorter-btn">Shorter</button>
+                    <button type="button" class="btn-danger-outline" data-mask-op="remove" id="mask-remove-btn">Remove box</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Local preview before consent -->
+            <div class="preview-box" id="preview-box">
+              <h2 id="preview-title">What will be sent</h2>
+              <p class="preview-text" id="preview-text">
+                Your trimmed and contact-masked preview will appear here.
+              </p>
+              <img
+                id="preview-image"
+                class="flattened-img-preview"
+                alt="Flattened screenshot preview with black masks burned in"
+                hidden
+              />
+              <p class="preview-note" id="preview-note"></p>
+            </div>
+
+            <label class="consent-row" for="consent-checkbox">
+              <input type="checkbox" id="consent-checkbox" />
+              <span id="consent-label">
+                I checked the preview above and agree to send only this redacted version for AI scam analysis.
+              </span>
+            </label>
+
+            <div class="action-row">
+              <button
+                type="button"
+                class="btn-primary"
+                id="analyse-btn"
+                disabled
+              >
+                Analyse
+              </button>
+              <button type="button" class="btn-secondary" id="reset-all-btn">
+                Reset
+              </button>
+            </div>
+
+            <div
+              id="scanner-error"
+              class="inline-error"
+              role="alert"
+              hidden
+            ></div>
+          </div>
+
+          <!-- Examples panel (desktop beside input card, mobile below primary action) -->
+          <aside class="card examples-panel" aria-labelledby="examples-title">
+            <h2 id="examples-title">Try an example</h2>
+            <p id="examples-hint">Loads an editable sample without running a scan.</p>
+            <div class="examples-list" id="examples-list"></div>
+          </aside>
+        </section>
+
+        <!-- Analysing view -->
+        <section
+          id="analysing-view"
+          class="card status-panel"
+          aria-live="polite"
+          hidden
+        >
+          <div class="spinner" aria-hidden="true"></div>
+          <h2 id="analysing-title">Checking for pressure and unusual requests…</h2>
+          <p id="analysing-note">
+            You can cancel below to stop waiting in this browser. Cancellation does not refund an already started server call.
+          </p>
+          <div class="action-row action-row--centered">
+            <button type="button" class="btn-danger-outline" id="cancel-check-btn">
+              Cancel check
+            </button>
+            <button type="button" class="btn-secondary" id="analysing-reset-btn">
+              Reset
+            </button>
+          </div>
+        </section>
+
+        <!-- Result view -->
+        <section
+          id="result-view"
+          class="card"
+          aria-live="polite"
+          hidden
+        >
+          <div class="risk-header">
+            <span class="risk-badge" id="result-risk-badge">
+              <span id="result-risk-icon" aria-hidden="true"></span>
+              <span id="result-risk-label"></span>
+            </span>
+            <span class="category-pill" id="result-category"></span>
+          </div>
+
+          <p class="unverified-note" id="unverified-banner">
+            Sender identity has not been verified.
+          </p>
+
+          <p class="result-summary" id="result-summary"></p>
+
+          <p class="preview-note" id="result-context-note" hidden></p>
+
+          <div id="evidence-section" hidden>
+            <h2 id="evidence-heading">What stands out</h2>
+            <div class="evidence-grid" id="evidence-list"></div>
+          </div>
+
+          <div id="highlighted-text-section" hidden>
+            <h3 id="highlighted-text-heading">Masked message with highlighted phrases</h3>
+            <div class="highlighted-box" id="highlighted-text-box"></div>
+          </div>
+
+          <div id="masked-image-compare-section" hidden>
+            <h3 id="masked-image-compare-heading">Masked screenshot sent for review</h3>
+            <img
+              id="result-masked-image"
+              class="flattened-img-preview"
+              alt="Masked screenshot sent for analysis"
+            />
+          </div>
+
+          <h2 id="next-actions-heading">Safe next steps</h2>
+          <ul class="actions-list" id="next-actions-list"></ul>
+
+          <div class="action-row">
+            <button type="button" class="btn-primary" id="check-another-btn">
+              Check another message
+            </button>
+            <button type="button" class="btn-secondary" id="warn-family-btn">
+              Warn my family
+            </button>
+            <button type="button" class="btn-warning-outline" id="result-paid-btn">
+              I already paid
+            </button>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Judge / Demo Code Unlock Dialog -->
+    <dialog id="unlock-dialog" aria-labelledby="unlock-title">
+      <form id="unlock-form" method="dialog">
+        <div class="dialog-head">
+          <h2 id="unlock-title">Enter demo access code</h2>
+          <button type="button" class="btn-secondary" id="unlock-close-btn">
+            Close
+          </button>
+        </div>
+        <p id="unlock-desc">
+          Live AI analysis requires a judge/demo access code. It stays in browser memory only and is cleared on refresh or reset. Offline emergency help always stays open.
+        </p>
+        <label for="unlock-code-input" class="field-label" id="unlock-code-label">
+          Access code
+        </label>
+        <input
+          type="password"
+          id="unlock-code-input"
+          class="code-input"
+          autocomplete="off"
+          spellcheck="false"
+          required
+        />
+        <div class="action-row">
+          <button type="submit" class="btn-primary" id="unlock-submit-btn">
+            Unlock &amp; continue
+          </button>
+          <button type="button" class="btn-secondary" id="unlock-cancel-btn">
+            Cancel
+          </button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- Warn my family Dialog -->
+    <dialog id="family-dialog" aria-labelledby="family-title">
+      <div class="dialog-head">
+        <h2 id="family-title">Warn your family safely</h2>
+        <button type="button" class="btn-secondary" id="family-close-btn">
+          Close
+        </button>
+      </div>
+      <p id="family-desc">
+        This template alert leaves out the original scam text, phone numbers, amounts, links, and screenshots.
+      </p>
+      <textarea
+        id="family-draft-text"
+        class="draft-textarea"
+        readonly
+        aria-label="Family warning message draft"
+      ></textarea>
+      <p class="preview-note" id="family-status" aria-live="polite"></p>
+      <div class="action-row">
+        <button type="button" class="btn-primary" id="family-copy-btn">
+          Copy message
+        </button>
+        <button type="button" class="btn-secondary" id="family-share-btn" hidden>
+          Share…
+        </button>
+      </div>
+    </dialog>
+
+    <!-- Offline Emergency Help Dialog ("I already paid") -->
+    <dialog id="help-dialog" aria-labelledby="help-title">
+      <div class="dialog-head">
+        <h2 id="help-title">If you already paid or shared details</h2>
+        <button type="button" class="btn-secondary" id="help-close-btn">
+          Close
+        </button>
+      </div>
+      <p class="preview-note" id="help-offline-tag">
+        Works offline anytime • No login needed
+      </p>
+      <p id="help-urgent-lead">
+        Act fast through official channels only. Never call numbers or open links written inside the suspicious message.
+      </p>
+
+      <div class="help-step">
+        <h3 id="help-bank-title">1. Contact your bank immediately</h3>
+        <p id="help-bank-desc">
+          Open your bank's official app or call the customer care number printed on the back of your debit/credit card to freeze cards, UPI, or net banking.
+        </p>
+      </div>
+
+      <div class="help-step">
+        <h3 id="help-1930-title">2. Call India's 1930 Cyber Fraud Helpline</h3>
+        <p id="help-1930-desc">
+          Report financial fraud right away so authorities can attempt to trace or hold the transfer.
+        </p>
+        <a class="btn-link btn-primary" href="tel:1930" id="help-1930-btn">
+          Call 1930
+        </a>
+      </div>
+
+      <div class="help-step">
+        <h3 id="help-portal-title">3. File a report on cybercrime.gov.in</h3>
+        <p id="help-portal-desc">
+          Submit a complaint on the official National Cyber Crime Reporting Portal.
+        </p>
+        <a
+          class="btn-link btn-secondary"
+          href="https://cybercrime.gov.in/"
+          target="_blank"
+          rel="noopener noreferrer"
+          id="help-portal-btn"
+        >
+          Open cybercrime.gov.in
+        </a>
+      </div>
+
+      <div class="help-step">
+        <h3 id="help-evidence-title">4. Preserve evidence privately</h3>
+        <p id="help-evidence-desc">
+          Save transaction reference numbers (UTR), timestamps, and screenshots privately. Do not forward the scam message as-is.
+        </p>
+      </div>
+
+      <p class="preview-note" id="help-no-guarantee">
+        Acting quickly helps response teams, though recovery of money is not guaranteed.
+      </p>
+    </dialog>
+
+    <script src="/static/i18n.js"></script>
+    <script src="/static/redact.js"></script>
+    <script src="/static/app.js"></script>
+  </body>
+</html>
